@@ -23,7 +23,7 @@ ANNreg = nn.Sequential(
      nn.ReLU(),            #activation function
      nn.Linear(1,1)        #output layer
 )
-ANNreg
+print(ANNreg)
 
 # learning rate
 learningRate = 0.05
@@ -37,3 +37,43 @@ optimizer = torch.optim.SGD(ANNreg.parameters(),lr=learningRate)
 # train the model
 numepochs = 500
 losses = torch.zeros(numepochs)
+
+# train the model
+for epochi in range(numepochs):
+    
+ # forward pass
+ yHat = ANNreg(x)
+
+ #compute loss
+ loss = lossfun(yHat,y)
+ losses[epochi] = loss
+
+ # backprop 
+ optimizer.zero_grad()
+ loss.backward()
+ optimizer.step()
+
+
+# manually compute losses
+# final forward pass
+predictions = ANNreg(x)
+
+# final loss(MSE)
+testloss = (predictions - y).pow(2).mean()
+print(testloss)
+
+
+plt.plot(losses.detach(), 'o', markerfacecolor = 'w', linewidth = 0.1)
+plt.plot(numepochs, testloss.detach(), 'ro')
+plt.xlabel('Epoch')
+plt.ylabel('Loss')
+plt.title('Final loss = %g' %testloss.item())
+plt.show()
+
+# plot the data
+plt.plot(x,y,'bo', label='Real data')
+plt.plot(x,predictions.detach(),'rs',label='Predictions')
+plt.title(f'prediction-data r={np.corrcoef(y.T,predictions.detach().T)[0,1]:0.2f}')
+plt.legend()
+plt.show()
+
