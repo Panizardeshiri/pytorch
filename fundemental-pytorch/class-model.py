@@ -73,8 +73,7 @@ class Result():
       else:
          print(f'{self.name} of the age {self.age} in level {self.level} is failed.')
          
-      
-
+    
 R1 = Result('sara',12,2)
 s1 = R1.check_pass_fail(70)
 R2 = Result
