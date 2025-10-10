@@ -122,5 +122,89 @@ def generate_data(n_samples: int, n_features: int, device: str) -> tuple[torch.T
     
     return data, labels
 
-gpu_data = generate_data(1000,10,'cuda')
+gpu_data = generate_data(1000,10,'cuduua')
 print(f'This is gpu_data:{gpu_data}')
+
+# --- Execution Example ---
+if __name__ == "__main__":
+    
+    # 1. Check for GPU availability
+    if torch.cuda.is_available():
+        GPU_DEVICE = "cuda"
+        print(f"CUDA GPU is available. Tensors can be placed on: {GPU_DEVICE}")
+    else:
+        GPU_DEVICE = "cpu"
+        print("CUDA GPU is NOT available. Running both examples on CPU.")
+
+    # Parameters for the dataset (Increased size for measurable timing differences)
+    SAMPLES = 1000000 
+    FEATURES = 100
+
+    print(f"\n--- Timing Data Generation (Samples: {SAMPLES}, Features: {FEATURES}) ---")
+
+    # --- A. CPU Example Timing ---
+    print("\n[Running CPU Test]")
+    start_time_cpu = time.time()
+    cpu_data, cpu_labels = generate_data(
+        n_samples=SAMPLES,
+        n_features=FEATURES,
+        device="cpu"
+    )
+    end_time_cpu = time.time()
+    cpu_time = (end_time_cpu - start_time_cpu) * 1000 # Convert to milliseconds
+
+    print(f"Data Shape: {cpu_data.shape} | Data Device: {cpu_data.device}")
+    print(f"Generation Time: {cpu_time:.4f} ms")
+
+
+    # --- B. GPU Example Timing (uses 'cuda' if available, otherwise 'cpu') ---
+    
+    if GPU_DEVICE == "cuda":
+        # For accurate GPU timing, we use PyTorch events and synchronization
+        # These events are essential because GPU operations are asynchronous.
+        print(f"\n[Running {GPU_DEVICE.upper()} Test]")
+        start_event = torch.cuda.Event(enable_timing=True)
+        end_event = torch.cuda.Event(enable_timing=True)
+        
+        start_event.record()
+        gpu_data, gpu_labels = generate_data(
+            n_samples=SAMPLES,
+            n_features=FEATURES,
+            device=GPU_DEVICE
+        )
+        end_event.record()
+        
+        # Wait for the GPU to finish all operations before calculating time
+        torch.cuda.synchronize()
+        gpu_time = start_event.elapsed_time(end_event) # Time is already in ms
+        
+        print(f"Data Shape: {gpu_data.shape} | Data Device: {gpu_data.device}")
+        print(f"Generation Time: {gpu_time:.4f} ms")
+
+        # Compare times
+        if cpu_time > 0 and gpu_time > 0:
+            speedup = cpu_time / gpu_time
+            print(f"\n--- Comparison ---")
+            print(f"GPU Speedup Factor: {speedup:.2f}x faster than CPU")
+        
+        # Final requested output: [CPUtime, GPUtime] in milliseconds
+        print(f"[{cpu_time:.4f}, {gpu_time:.4f}]")
+
+    else:
+        # Fallback to CPU if no CUDA device is available
+        print("\n[Running CPU Fallback Test]")
+        start_time_cpu_fallback = time.time()
+        gpu_data, gpu_labels = generate_data(
+            n_samples=SAMPLES,
+            n_features=FEATURES,
+            device="cpu"
+        )
+        end_time_cpu_fallback = time.time()
+        cpu_fallback_time = (end_time_cpu_fallback - start_time_cpu_fallback) * 1000
+
+        print(f"Data Shape: {gpu_data.shape} | Data Device: {gpu_data.device}")
+        print(f"Generation Time: {cpu_fallback_time:.4f} ms (Running on CPU)")
+        print("\nNote: GPU timing was skipped because CUDA is not available. Install CUDA and a compatible PyTorch version to test the GPU speedup.")
+        
+        # Final requested output: [CPUtime_Test1, CPUtime_Test2] in milliseconds
+        print(f"[{cpu_time:.4f}, {cpu_fallback_time:.4f}] # Fallback: [CPU Test 1, CPU Test 2]")
