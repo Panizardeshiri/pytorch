@@ -87,7 +87,8 @@ print( (torch.min(X.data),torch.max(X.data)) )
 
 # inspect a few random images
 
-fig,axs = plt.subplots(4,4,figsize=(10,10))
+fig,axs = plt.subplots(5,5,figsize=(10,10))
+print(axs,'&&&&')
 
 for (i,ax) in enumerate(axs.flatten()):
 
@@ -101,7 +102,7 @@ for (i,ax) in enumerate(axs.flatten()):
   # and show!
   ax.imshow(pic)
   ax.text(16,0,label,ha='center',fontweight='bold',color='k',backgroundcolor='y')
-  ax.axis('off')
+  ax.axis('on')
 
 plt.tight_layout()
 plt.show()
@@ -110,69 +111,69 @@ plt.show()
 
 
 # create a class for the model
-# def makeTheNet(printtoggle=False):
+def makeTheNet(printtoggle=False):
 
-#   class cnnnet(nn.Module):
-#     def __init__(self,printtoggle):
-#       super().__init__()
+  class cnnnet(nn.Module):
+    def __init__(self,printtoggle):
+      super().__init__()
 
-#       # print toggle
-#       self.print = printtoggle
+      # print toggle
+      self.print = printtoggle
 
-#       ### -------------- feature map layers -------------- ###
-#       # first convolution layer
-#       self.conv1  = nn.Conv2d(3,64,3,padding=1)
-#       self.bnorm1 = nn.BatchNorm2d(64) # input the number of channels in this layer
-#       # output size: (32+2*1-3)/1 + 1 = 32/2 = 16 (/2 b/c maxpool)
+      ### -------------- feature map layers -------------- ###
+      # first convolution layer
+      self.conv1  = nn.Conv2d(3,64,3,padding=1)
+      self.bnorm1 = nn.BatchNorm2d(64) # input the number of channels in this layer
+      # output size: (32+2*1-3)/1 + 1 = 32/2 = 16 (/2 b/c maxpool)
 
-#       # second convolution layer
-#       self.conv2  = nn.Conv2d(64,128,3)
-#       self.bnorm2 = nn.BatchNorm2d(128) # input the number of channels in this layer
-#       # output size: (16+2*0-3)/1 + 1 = 14/2 = 7 (/2 b/c maxpool)
+      # second convolution layer
+      self.conv2  = nn.Conv2d(64,128,3)
+      self.bnorm2 = nn.BatchNorm2d(128) # input the number of channels in this layer
+      # output size: (16+2*0-3)/1 + 1 = 14/2 = 7 (/2 b/c maxpool)
 
-#       # third convolution layer
-#       self.conv3  = nn.Conv2d(128,256,3)
-#       self.bnorm3 = nn.BatchNorm2d(256) # input the number of channels in this layer
-#       # output size: (7+2*0-3)/1 + 1 = 5/2 = 2 (/2 b/c maxpool)
+      # third convolution layer
+      self.conv3  = nn.Conv2d(128,256,3)
+      self.bnorm3 = nn.BatchNorm2d(256) # input the number of channels in this layer
+      # output size: (7+2*0-3)/1 + 1 = 5/2 = 2 (/2 b/c maxpool)
 
-#       ### -------------- linear decision layers -------------- ###
-#       self.fc1 = nn.Linear(2*2*256,256)
-#       self.fc2 = nn.Linear(256,64)
-#       self.fc3 = nn.Linear(64,10)
+      ### -------------- linear decision layers -------------- ###
+      self.fc1 = nn.Linear(2*2*256,256)
+      self.fc2 = nn.Linear(256,64)
+      self.fc3 = nn.Linear(64,10)
 
-#     def forward(self,x):
+    def forward(self,x):
 
-#       if self.print: print(f'Input: {list(x.shape)}')
+      if self.print: print(f'Input: {list(x.shape)}')
 
-#       # first block: convolution -> maxpool -> batchnorm -> relu
-#       x = F.max_pool2d(self.conv1(x),2)
-#       x = F.leaky_relu(self.bnorm1(x))
-#       if self.print: print(f'First CPBR block: {list(x.shape)}')
+      # first block: convolution -> maxpool -> batchnorm -> relu
+      x = F.max_pool2d(self.conv1(x),2)
+      x = F.leaky_relu(self.bnorm1(x))
+      if self.print: print(f'First CPBR block: {list(x.shape)}')
 
-#       # second block: convolution -> maxpool -> batchnorm -> relu
-#       x = F.max_pool2d(self.conv2(x),2)
-#       x = F.leaky_relu(self.bnorm2(x))
-#       if self.print: print(f'Second CPR block: {list(x.shape)}')
+      # second block: convolution -> maxpool -> batchnorm -> relu
+      x = F.max_pool2d(self.conv2(x),2)
+      x = F.leaky_relu(self.bnorm2(x))
+      if self.print: print(f'Second CPR block: {list(x.shape)}')
 
-#       # third block: convolution -> maxpool -> batchnorm -> relu
-#       x = F.max_pool2d(self.conv3(x),2)
-#       x = F.leaky_relu(self.bnorm3(x))
-#       if self.print: print(f'Third CPR block: {list(x.shape)}')
+      # third block: convolution -> maxpool -> batchnorm -> relu
+      x = F.max_pool2d(self.conv3(x),2)
+      x = F.leaky_relu(self.bnorm3(x))
+      if self.print: print(f'Third CPR block: {list(x.shape)}')
 
-#       # reshape for linear layer
-#       nUnits = x.shape.numel()/x.shape[0]
-#       x = x.view(-1,int(nUnits))
-#       if self.print: print(f'Vectorized: {list(x.shape)}')
+      # reshape for linear layer
+      nUnits = x.shape.numel()/x.shape[0]
+      x = x.view(-1,int(nUnits))
+      if self.print: print(f'Vectorized: {list(x.shape)}')
 
-#       # linear layers
-#       x = F.leaky_relu(self.fc1(x))
-#       x = F.dropout(x,p=.5,training=self.training)
-#       x = F.leaky_relu(self.fc2(x))
-#       x = F.dropout(x,p=.5,training=self.training) # training=self.training means to turn off during eval mode
-#       x = self.fc3(x)
-#       if self.print: print(f'Final output: {list(x.shape)}')
+      # linear layers
+      x = F.leaky_relu(self.fc1(x))
+      x = F.dropout(x,p=.5,training=self.training)
+      x = F.leaky_relu(self.fc2(x))
+      x = F.dropout(x,p=.5,training=self.training) # training=self.training means to turn off during eval mode
+      x = self.fc3(x)
+      if self.print: print(f'Final output: {list(x.shape)}')
 
-#       return x
+      return x
 
 #   # create the model instance
 #   net = cnnnet(printtoggle)
