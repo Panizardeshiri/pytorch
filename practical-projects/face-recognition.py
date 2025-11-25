@@ -130,3 +130,43 @@ def enroll_user(user_name, image_paths):
 # enroll_user('Alice', ['door_users/Alice/1.jpg', 'door_users/Alice/2.jpg'])
 
 userenrollment = enroll_user('paniz',['D:/ai-data/faces/download (1).jpg'])
+
+# 3.2. Verification (Door Access Check)
+# When a person approaches the door, you extract their live embedding and compare its distance to all known embeddings.
+# Distance Metric: We use Cosine Similarity or Euclidean Distance ($L_2$ norm) to measure how close two embeddings are. A smaller distance (or higher cosine similarity) means they are likely the same person.
+
+def check_door_access(live_image_path, threshold=0.75):
+    """
+    Compares the live face to all known embeddings.
+    
+    Args:
+        live_image_path: Path to the image captured at the door.
+        threshold: The maximum allowed Euclidean distance for a match.
+    """
+    live_face_tensor = detect_and_align_face(live_image_path)
+    if live_face_tensor is None:
+        return "Access Denied: No face detected."
+
+    live_embedding = get_face_embedding(live_face_tensor)
+    
+    min_distance = float('inf')
+    best_match_user = "Unknown"
+    
+    for user_name, known_emb in known_embeddings.items():
+        # Calculate Euclidean Distance between the two 512-D vectors
+        distance = np.linalg.norm(live_embedding - known_emb)
+        
+        if distance < min_distance:
+            min_distance = distance
+            best_match_user = user_name
+            
+    if min_distance < threshold:
+        return f"Access Granted to {best_match_user}! Distance: {min_distance:.4f}"
+    else:
+        return f"Access Denied. Closest match: {best_match_user} with Distance: {min_distance:.4f} (Threshold: {threshold})"
+
+# Example usage
+# check_door_access('live_feed/current_frame.jpg', threshold=0.75)
+
+access_result = check_door_access('D:/ai-data/faces/download (3).jpg', threshold=0.75)
+print(access_result)
