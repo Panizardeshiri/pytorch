@@ -9,11 +9,24 @@ import matplotlib.pyplot as plt
 import os
 import time
 import pickle
+# --- Milvus Imports ---
+from pymilvus import connections, MilvusClient, FieldSchema, CollectionSchema, DataType, MilvusException
+
 
 # --- RabbitMQ Configuration ---
 RABBITMQ_HOST = 'localhost'
 QUEUE_NAME = 'face_recognition_queue'
 
+# Milvus
+MILVUS_HOST = 'localhost'
+MILVUS_PORT = 19530
+COLLECTION_NAME = 'face_embeddings'
+DIMENSION = 512 # Output size of InceptionResnetV1
+# Search parameters for L2 distance (Euclidean). nprobe is key for search speed/accuracy.
+SEARCH_PARAM = {"metric_type": "L2", "params": {"nprobe": 10}} 
+THRESHOLD = 0.75 # Maximum allowed Euclidean distance for a match
+
+# --- GLOBAL MODEL INITIALIZATION (LOADED ONCE) ---
 # set device
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print(f'Running on device: {device}')
@@ -33,6 +46,106 @@ mtcnn = MTCNN(
 resnet = InceptionResnetV1(
     pretrained= 'vggface2' 
 ).eval().to(device)
+
+# --- MILVUS DATABASE MANAGER ---
+
+class MilvusManager:
+    """Handles connection and operations for Milvus Vector Database."""
+    def __init__(self):
+        self.client = None
+        try:
+            # 1. Connect to Milvus
+            connections.connect(host=MILVUS_HOST, port=MILVUS_PORT)
+            self.client = MilvusClient(uri=f"{MILVUS_HOST}:{MILVUS_PORT}")
+            print("Successfully connected to Milvus.")
+            
+            # 2. Check and Create Collection if necessary
+            if not self.client.has_collection(collection_name=COLLECTION_NAME):
+                self._create_collection()
+            
+            # 3. Load the collection into memory for fast querying
+            self.client.load_collection(collection_name=COLLECTION_NAME)
+            print(f"Collection '{COLLECTION_NAME}' is ready for search.")
+            
+        except MilvusException as e:
+            print(f"Failed to connect or set up Milvus (Is the server running?): {e}")
+            self.client = None
+        except Exception as e:
+            print(f"An unexpected error occurred during Milvus setup: {e}")
+            self.client = None
+
+    def _create_collection(self):
+        """Defines the schema and creates the Milvus Collection."""
+        
+        # Define Fields
+        fields = [
+            FieldSchema(name="pk", dtype=DataType.INT64, is_primary=True, auto_id=True),
+            FieldSchema(name="user_name", dtype=DataType.VARCHAR, max_length=100),
+            FieldSchema(name="embedding", dtype=DataType.FLOAT_VECTOR, dim=DIMENSION)
+        ]
+        schema = CollectionSchema(fields, description="Face Embeddings for Recognition System")
+        
+        # Create Collection
+        self.client.create_collection(collection_name=COLLECTION_NAME, schema=schema)
+        
+        # Create Index (Crucial for fast search)
+        index_params = self.client.prepare_index_params()
+        index_params.add_index(
+            field_name="embedding",
+            index_type="IVF_FLAT", 
+            metric_type="L2",      
+            params={"nlist": 1024}
+        )
+        self.client.create_index(COLLECTION_NAME, index_params)
+        print(f"Created Milvus collection: {COLLECTION_NAME} with index.")
+
+    def save_embedding(self, user_name, embedding_array):
+        """Inserts a new face embedding into the Milvus collection."""
+        if not self.client: 
+            print("Milvus client not initialized. Cannot save embedding.")
+            return
+
+        # Milvus expects a list of vectors
+        data = [
+            {"user_name": user_name, "embedding": embedding_array.tolist()}
+        ]
+        
+        # Insert data
+        res = self.client.insert(collection_name=COLLECTION_NAME, data=data)
+        # print(f"Milvus Insert Result: {res}") # Uncomment for debugging
+        print(f"Milvus: Inserted embedding for user: {user_name}")
+
+    def search_embedding(self, live_embedding):
+        """Searches Milvus for the closest face match."""
+        if not self.client: 
+            return "Unknown", float('inf')
+
+        res = self.client.search(
+            collection_name=COLLECTION_NAME,
+            data=[live_embedding.tolist()],
+            anns_field="embedding",
+            param=SEARCH_PARAM,
+            limit=1, 
+            output_fields=["user_name"]
+        )
+        
+        # Parse the result
+        if res and res[0] and res[0]['hits']:
+            hit = res[0]['hits'][0]
+            best_match_user = hit['user_name']
+            
+            # Milvus L2 distance is typically the Euclidean distance squared. Take sqrt for comparison.
+            distance_squared = hit['distance'] 
+            actual_distance = np.sqrt(distance_squared)
+
+            return best_match_user, actual_distance
+        
+        return "Unknown", float('inf')
+
+
+# Instantiate the Milvus Manager globally
+milvus_manager = MilvusManager()
+
 
 # Stage 3: Verification/Identification Database
 known_embeddings = {}
